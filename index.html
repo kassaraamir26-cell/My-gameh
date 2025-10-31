@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Direct Game Start - Color & Crash</title>
+    <style>
+        /* BASE STYLES */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1a1a1a;
+            color: #f0f0f0;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 450px;
+            background-color: #2c2c2c;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            min-height: 100vh;
+        }
+        .hidden { display: none !important; }
+
+        /* HEADER AND TABS */
+        .header { background-color: #333; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; }
+        .balance-box { background-color: #444; padding: 10px 15px; text-align: center; font-size: 1.1em; }
+        #balance-amount { color: #00ff00; font-weight: bold; }
+        .game-tabs { display: flex; background-color: #1a1a1a; border-bottom: 3px solid #ff9800; }
+        .game-tabs button { flex-grow: 1; padding: 12px; border: none; background-color: #333; color: #ccc; font-weight: bold; cursor: pointer; border-right: 1px solid #1a1a1a; }
+        .game-tabs button.active { background-color: #ff9800; color: #1a1a1a; }
+        
+        /* --- GAME 1: Color Prediction Styles --- */
+        #color-game-content .period-info { background-color: #2c2c2c; padding: 15px; display: flex; justify-content: space-around; text-align: center; border-bottom: 5px solid #1a1a1a; }
+        #color-game-content #countdown-timer { font-size: 1.8em; color: #ff9800; font-weight: bold; }
+        #color-game-content .prediction-area { padding: 15px; text-align: center; background-color: #2c2c2c; margin-bottom: 10px; }
+        #color-game-content .prediction-area button { width: 30%; padding: 15px 0; margin: 5px; border: none; border-radius: 8px; font-size: 1.1em; font-weight: bold; color: white; cursor: pointer; }
+        .red-btn { background-color: #dc3545; } .green-btn { background-color: #28a745; } .violet-btn { background-color: #6f42c1; }
+        #color-game-content .history-area { padding: 15px; background-color: #1a1a1a; }
+        #color-game-content .color-dot { width: 15px; height: 15px; border-radius: 50%; display: inline-block; margin-right: 10px; }
+        .result-color-red { background-color: #dc3545; } .result-color-green { background-color: #28a745; } .result-color-violet { background-color: #6f42c1; }
+
+        /* --- GAME 2: Chicken Road (Crash Game) Styles --- */
+        #crash-game-content { padding: 15px; text-align: center; }
+        #crash-display { background-color: #000; border: 2px solid #555; padding: 40px 10px; margin-bottom: 20px; border-radius: 10px; }
+        #multiplier-display { font-size: 4em; font-weight: bold; color: #00ff00; text-shadow: 0 0 15px rgba(0, 255, 0, 0.5); min-height: 80px; }
+        #crash-status { color: yellow; font-weight: bold; margin-top: 10px; }
+        #bet-crash-amount { padding: 10px; width: 60%; border: 1px solid #555; border-radius: 5px; background-color: #333; color: #fff; text-align: center; }
+        .crash-controls button { padding: 12px 20px; margin: 5px; border: none; border-radius: 5px; font-weight: bold; color: white; cursor: pointer; }
+        #place-crash-bet-btn { background-color: #007bff; }
+        #cash-out-btn { background-color: #ffc107; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="game-view">
+            <div class="header">
+                <span id="user-info">Welcome, Player</span>
+                <button onclick="resetBalance()" style="background: none; border: 1px solid #444; color: #f0f0f0; padding: 5px 10px; border-radius: 5px;">Reset Balance</button>
+            </div>
+
+            <div class="balance-box">
+                Your Balance (F): ₹ <span id="balance-amount">0.00</span> 
+            </div>
+
+            <div class="game-tabs">
+                <button id="tab-color" class="active" onclick="switchGame('color')">💰 Color Trading</button>
+                <button id="tab-crash" onclick="switchGame('crash')">🚀 Chicken Road</button>
+            </div>
+
+            <div id="game-content-area">
+                
+                <div id="color-game-content">
+                    <div class="period-info">
+                        <div><p style="margin-bottom: 5px;">Period No.</p><h3 id="period-number"></h3></div>
+                        <div><p style="margin-bottom: 5px;">Time to Result</p><h3 id="countdown-timer">00:00</h3></div>
+                    </div>
+                    
+                    <div class="prediction-area">
+                        <div id="message">दांव लगाने के लिए राशि और रंग चुनें!</div>
+                        <div class="bet-input-area">
+                            <input type="number" id="bet-amount" placeholder="दांव की राशि (10+)" min="10" value="10">
+                        </div>
+                        <button class="green-btn" onclick="placeBet('green')">GREEN (2x)</button>
+                        <button class="violet-btn" onclick="placeBet('violet')">VIOLET (5x)</button>
+                        <button class="red-btn" onclick="placeBet('red')">RED (2x)</button>
+                    </div>
+
+                    <div class="history-area">
+                        <h3>Previous Results (History)</h3>
+                        <ul id="history-list"></ul>
+                    </div>
+                </div>
+
+                <div id="crash-game-content" class="hidden">
+                    <h2>Chicken Road (Crash)</h2>
+                    
+                    <div id="crash-display">
+                        <div id="multiplier-display">1.00x</div>
+                        <div id="crash-status">Waiting for next round...</div>
+                    </div>
+
+                    <div class="bet-input-area">
+                        <input type="number" id="bet-crash-amount" placeholder="दांव की राशि (10+)" min="10" value="10">
+                    </div>
+                    
+                    <div class="crash-controls">
+                        <button id="place-crash-bet-btn" onclick="placeCrashBet()">Place Bet</button>
+                        <button id="cash-out-btn" onclick="cashOut()" disabled>Cash Out</button>
+                    </div>
+                    <p style="margin-top: 15px; color: #ccc;">Bet: ₹<span id="current-crash-bet">0.00</span> | Potential Win: ₹<span id="potential-win">0.00</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL VARIABLES & INITIAL LOAD ---
+        let balance;
+        let periodNumber = parseInt(localStorage.getItem('mockPeriod')) || 20251031001;
+        const HISTORY_LIMIT = 10;
+
+        // DOM Elements
+        const balanceElement = document.getElementById('balance-amount');
+
+        // Color Game Elements
+        let colorGameInterval;
+        let colorTimer = 30;
+        let currentBet = { color: '', amount: 0, period: '' };
+        const colorTimerElement = document.getElementById('countdown-timer');
+        const colorMessageElement = document.getElementById('message');
+        const betAmountInput = document.getElementById('bet-amount');
+        const historyList = document.getElementById('history-list');
+        const periodNumberElement = document.getElementById('period-number');
+
+        // Crash Game Elements
+        let crashGameInterval;
+        let crashMultiplier = 1.00;
+        let crashBet = 0;
+        let isGameRunning = false;
+        let hasBet = false;
+        let hasCashedOut = false;
+        const multiplierDisplay = document.getElementById('multiplier-display');
+        const crashStatus = document.getElementById('crash-status');
+        const betCrashAmountInput = document.getElementById('bet-crash-amount');
+        const placeCrashBetBtn = document.getElementById('place-crash-bet-btn');
+        const cashOutBtn = document.getElementById('cash-out-btn');
+        const currentCrashBetDisplay = document.getElementById('current-crash-bet');
+        const potentialWinDisplay = document.getElementById('potential-win');
+
+        // --- LOCAL STORAGE FUNCTIONS (Data Saving) ---
+        function loadData() {
+            balance = parseFloat(localStorage.getItem('mockBalance')) || 1000.00;
+            periodNumber = parseInt(localStorage.getItem('mockPeriod')) || 20251031001;
+        }
+
+        function saveData() {
+            localStorage.setItem('mockBalance', balance.toFixed(2));
+            localStorage.setItem('mockPeriod', periodNumber);
+        }
+
+        // --- UTILITY FUNCTIONS ---
+        window.resetBalance = function() {
+            if (confirm("क्या आप सच में अपना बैलेंस रीसेट करना चाहते हैं?")) {
+                balance = 1000.00;
+                saveData();
+                updateUI();
+                alert("बैलेंस ₹1000 पर रीसेट कर दिया गया है।");
+                window.location.reload(); // पेज रीलोड करें
+            }
+        };
+        
+        function updateUI() {
+            balanceElement.textContent = balance.toFixed(2);
+        }
+
+        function switchGame(gameId) {
+            document.getElementById('color-game-content').classList.add('hidden');
+            document.getElementById('crash-game-content').classList.add('hidden');
+            document.getElementById('tab-color').classList.remove('active');
+            document.getElementById('tab-crash').classList.remove('active');
+
+            if (gameId === 'color') {
+                document.getElementById('color-game-content').classList.remove('hidden');
+                document.getElementById('tab-color').classList.add('active');
+                if (crashGameInterval) clearInterval(crashGameInterval); 
+                if (!colorGameInterval) startColorRound();
+            } else if (gameId === 'crash') {
+                document.getElementById('crash-game-content').classList.remove('hidden');
+                document.getElementById('tab-crash').classList.add('active');
+                if (colorGameInterval) clearInterval(colorGameInterval);
+                if (!isGameRunning) resetCrashGame();
+            }
+            updateUI();
+        }
+        
+        // ===============================================
+        // == GAME 1: COLOR PREDICTION LOGIC ==
+        // ===============================================
+
+        function startColorTimer() {
+            colorTimer = 30;
+            periodNumberElement.textContent = periodNumber;
+            colorGameInterval = setInterval(() => {
+                colorTimer--;
+                colorTimerElement.textContent = `00:${colorTimer < 10 ? '0' + colorTimer : colorTimer}`;
+
+                if (colorTimer <= 5) {
+                    colorMessageElement.style.color = 'yellow';
+                    colorMessageElement.textContent = "बेटिंग लॉक होने वाली है...";
+                }
+
+                if (colorTimer <= 0) {
+                    clearInterval(colorGameInterval);
+                    colorGameInterval = null; 
+                    declareResult();
+                }
+            }, 1000);
+        }
+
+        window.placeBet = function(color) {
+            if (colorTimer <= 5) { colorMessageElement.style.color = 'red'; colorMessageElement.textContent = "बेटिंग अब बंद है!"; return; }
+            const amount = parseInt(betAmountInput.value);
+            if (amount < 10 || amount > balance || isNaN(amount)) { colorMessageElement.style.color = 'red'; colorMessageElement.textContent = "सही दांव राशि दर्ज करें।"; return; }
+
+            currentBet.color = color;
+            currentBet.amount = amount;
+            currentBet.period = periodNumber;
+            balance -= amount; 
+            saveData(); 
+            
+            colorMessageElement.style.color = '#00ff00';
+            colorMessageElement.textContent = `✅ ₹${amount} पर ${color.toUpperCase()} के लिए दांव लगाया गया!`;
+            updateUI();
+        };
+
+        function declareResult() {
+            const random = Math.random();
+            let winnerColor;
+            if (random < 0.45) { winnerColor = 'green'; } else if (random < 0.90) { winnerColor = 'red'; } else { winnerColor = 'violet'; }
+
+            let winMessage = `रिजल्ट: ${winnerColor.toUpperCase()}`;
+            let winnings = 0;
+
+            if (currentBet.amount > 0 && currentBet.period === periodNumber) {
+                const betAmount = currentBet.amount;
+                if (currentBet.color === winnerColor) {
+                    const multiplier = (winnerColor === 'violet') ? 5 : 2;
+                    winnings = betAmount * multiplier; 
+                    winMessage = `🎉 आप जीते! ₹${winnings.toFixed(2)} का भुगतान हुआ।`;
+                    balance += winnings;
+                } else {
+                    winMessage = `😭 आप हारे। सही रंग ${winnerColor.toUpperCase()} था।`;
+                }
+            }
+            saveData();
+            colorMessageElement.style.color = (winnings > 0) ? '#00ff00' : 'red';
+            colorMessageElement.textContent = winMessage;
+            
+            addToHistory(periodNumber, winnerColor);
+            currentBet = { color: '', amount: 0, period: '' };
+            updateUI();
+
+            periodNumber++;
+            saveData();
+            setTimeout(startColorRound, 5000);
+        }
+
+        function addToHistory(period, color) {
+            const listItem = document.createElement('li');
+            listItem.innerHTML = `<span>Period: ${period}</span><span><span class="color-dot result-color-${color}"></span>${color.toUpperCase()}</span>`;
+            historyList.prepend(listItem);
+            if (historyList.children.length > HISTORY_LIMIT) { historyList.removeChild(historyList.lastChild); }
+        }
+
+        function startColorRound() {
+            if (balance < 10) { balance = 1000; saveData(); }
+            colorMessageElement.style.color = '#ffc107';
+            colorMessageElement.textContent = "दांव लगाने के लिए राशि और रंग चुनें!";
+            updateUI();
+            startColorTimer();
+        }
+
+
+        // ===============================================
+        // == GAME 2: CHICKEN ROAD (CRASH) LOGIC ==
+        // ===============================================
+
+        function placeCrashBet() {
+            if (isGameRunning) { crashStatus.textContent = "Wait for the current round to end!"; return; }
+            const amount = parseInt(betCrashAmountInput.value);
+            if (amount < 10 || amount > balance || isNaN(amount)) { crashStatus.style.color = 'red'; crashStatus.textContent = "सही दांव राशि दर्ज करें।"; return; }
+
+            crashBet = amount;
+            balance -= amount;
+            hasBet = true;
+            hasCashedOut = false;
+            saveData();
+            
+            placeCrashBetBtn.disabled = true;
+            cashOutBtn.disabled = false;
+            crashStatus.style.color = 'yellow';
+            crashStatus.textContent = `Bet of ₹${crashBet} placed! Waiting for launch...`;
+            currentCrashBetDisplay.textContent = crashBet.toFixed(2);
+            potentialWinDisplay.textContent = '0.00';
+            updateUI();
+            startCrashTimer();
+        }
+
+        window.cashOut = function() {
+            if (!isGameRunning || !hasBet || hasCashedOut) return;
+
+            clearInterval(crashGameInterval);
+            const winnings = crashBet * crashMultiplier;
+            balance += winnings;
+            hasCashedOut = true;
+            saveData();
+
+            crashStatus.style.color = '#00ff00';
+            crashStatus.textContent = `CASHED OUT at ${crashMultiplier.toFixed(2)}x! Won ₹${winnings.toFixed(2)}`;
+            cashOutBtn.disabled = true;
+            
+            setTimeout(resetCrashGame, 5000);
+            updateUI();
+        }
+
+        function startCrashTimer() {
+            if (isGameRunning) return;
+            
+            const crashPoint = (Math.random() * 14.00) + 1.01; 
+            
+            isGameRunning = true;
+            crashMultiplier = 1.00;
+            
+            if (hasBet) {
+                crashStatus.style.color = '#00ff00';
+                crashStatus.textContent = "LAUNCHED! Tap 'Cash Out' to win!";
+            } else {
+                crashStatus.textContent = "Game in progress...";
+            }
+            
+            placeCrashBetBtn.disabled = true;
+            cashOutBtn.disabled = !hasBet;
+
+            crashGameInterval = setInterval(() => {
+                crashMultiplier += 0.01;
+                multiplierDisplay.textContent = `${crashMultiplier.toFixed(2)}x`;
+
+                if (hasBet && !hasCashedOut) {
+                    potentialWinDisplay.textContent = (crashBet * crashMultiplier).toFixed(2);
+                }
+                
+                if (crashMultiplier >= crashPoint) {
+                    clearInterval(crashGameInterval);
+                    crashGameInterval = null;
+                    isGameRunning = false;
+                    
+                    multiplierDisplay.style.color = 'red';
+                    multiplierDisplay.textContent = `${crashMultiplier.toFixed(2)}x`;
+                    crashStatus.textContent = "CRASHED! Better luck next time.";
+
+                    if (hasBet && !hasCashedOut) {
+                        crashStatus.textContent = `CRASHED at ${crashMultiplier.toFixed(2)}x. You lost ₹${crashBet.toFixed(2)}.`;
+                    }
+                    
+                    cashOutBtn.disabled = true;
+                    setTimeout(resetCrashGame, 5000);
+                }
+            }, 100); 
+        }
+
+        function resetCrashGame() {
+            crashMultiplier = 1.00;
+            isGameRunning = false;
+            hasBet = false;
+            hasCashedOut = false;
+            crashBet = 0;
+            multiplierDisplay.textContent = '1.00x';
+            multiplierDisplay.style.color = '#00ff00';
+            crashStatus.style.color = 'yellow';
+            crashStatus.textContent = "Place your bet for the next round!";
+            placeCrashBetBtn.disabled = false;
+            cashOutBtn.disabled = true;
+            currentCrashBetDisplay.textContent = '0.00';
+            potentialWinDisplay.textContent = '0.00';
+
+            if (document.getElementById('crash-game-content').classList.contains('hidden') === false) {
+                 startCrashTimer();
+            }
+            updateUI();
+        }
+
+
+        // --- INITIALIZATION (Game Start) ---
+        function initializeGame() {
+            loadData();
+            updateUI(); 
+            switchGame('color'); // Start with the Color Game tab by default
+        }
+        
+        window.onload = initializeGame;
+        document.getElementById('tab-color').addEventListener('click', () => { switchGame('color'); });
+        document.getElementById('tab-crash').addEventListener('click', () => { switchGame('crash'); });
+    </script>
+</body>
+</html>
